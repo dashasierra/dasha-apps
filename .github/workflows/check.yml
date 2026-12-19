@@ -1,0 +1,45 @@
+# Checks the entries: their format, and (with --online) that what each points
+# at can be fetched and installed. It runs on pull requests, and weekly, so an
+# entry that stops working (a deleted repository, a yanked release) is found
+# here and not by the people who try to install it.
+name: Check
+
+on:
+  pull_request:
+    # "edited" covers a pull request moved onto the default branch.
+    types: [opened, synchronize, reopened, edited]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: entries and tests
+    # Pull requests into the default branch only, whatever it is called.
+    if: github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+      - name: Install
+        run: python -m pip install -r requirements-build.txt
+      - name: Tests of the build
+        run: python -m unittest discover -s tests -t . -v
+      - name: Entries, and what they point at
+        # Fetches what an entry names: public files only, nothing is run, and
+        # this job has no secrets and a read-only token.
+        run: python build_index.py --online --out "$RUNNER_TEMP/site"

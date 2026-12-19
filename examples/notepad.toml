@@ -1,0 +1,27 @@
+# An example entry (not published: only apps/ is). Copy it to apps/ID.toml, and
+# change it. The file must be named for the id.
+id = "notepad"
+name = "Notepad"
+summary = "A plain text editor, a window for each file"
+version = "0.0.2"
+author = "Dasha Sierra"
+license = "Apache-2.0"
+homepage = "https://github.com/dashasierra/dasha-framework"
+tags = ["editor", "text"]
+min_dasha = "0.0.2"
+description = """
+A small text editor that has a window for each file, and the usual File, Edit
+and Search menus.
+"""
+
+[source]
+kind = "github"
+repo = "dashasierra/dasha-framework"
+# The full hash of the commit that was reviewed (here, the one the 0.0.2
+# release names): never a branch or a tag.
+commit = "b69c85fb2c2677fa910faf2156d586e678dc9471"
+subdir = "apps"
+
+[run]
+script = "notepad.py"
+class = "Notepad"

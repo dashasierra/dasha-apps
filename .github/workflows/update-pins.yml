@@ -1,0 +1,94 @@
+# Opens a pull request when an application in apps/ has a newer release: the
+# newest stable release on PyPI, or the newest release of its GitHub
+# repository (the commit its tag names). Nothing is merged by this: a person
+# reads each change, as for any other.
+#
+# Two jobs, so that nothing which handles what comes from outside holds a token
+# that can write. "find" looks up releases and fetches what the new pins point
+# at (to check them as check.yml does), with a read-only token, and passes on
+# only a list of checked fields. "propose" has the write token, runs no
+# project code and fetches nothing: it edits one version and one commit in a
+# file, and opens the pull request.
+#
+# To set up, in the repository's Settings:
+# - Actions, General: "Allow GitHub Actions to create and approve pull
+#   requests" (it only creates).
+# - So that check.yml runs on the pull requests: a pull request that
+#   GITHUB_TOKEN opens does not start workflows. Make a fine-grained personal
+#   access token (or a GitHub App) for this repository only, with "Contents"
+#   and "Pull requests" write access, and keep it as the secret BOT_TOKEN. With
+#   none, the pull requests open but their checks must be started by hand
+#   (close and reopen), which a required check will insist on.
+name: Update pins
+
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-pins
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: find newer releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+      - name: Install
+        run: python -m pip install -r requirements-build.txt
+      - name: Find
+        id: find
+        # The token only lifts GitHub's limit on questions, and is sent to
+        # api.github.com alone.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python update_pins.py --json "$RUNNER_TEMP/updates.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.find.outputs.found == 'true'
+        with:
+          name: updates
+          path: ${{ runner.temp }}/updates.json
+          if-no-files-found: error
+          retention-days: 3
+
+  propose:
+    name: open pull requests
+    needs: find
+    if: needs.find.outputs.found == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          token: ${{ secrets.BOT_TOKEN || github.token }}
+          # The push needs the token that the checkout keeps.
+          persist-credentials: true # zizmor: ignore[artipacked]
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: updates
+          path: ${{ runner.temp }}
+      - name: Open pull requests
+        # The system Python is enough: propose.py uses only the standard library.
+        env:
+          GH_TOKEN: ${{ secrets.BOT_TOKEN || github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: python3 propose.py "$RUNNER_TEMP/updates.json" --base "$BASE"

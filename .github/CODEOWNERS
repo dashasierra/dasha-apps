@@ -1,0 +1,3 @@
+# Whatever is in apps/ is what people are asked to install. Every change to it,
+# and to what builds it, is reviewed by the owner first.
+* @dashasierra
