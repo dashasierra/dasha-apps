@@ -48,7 +48,7 @@ Two things to set up (the workflow's comment says how): allow Actions to create 
 
 ## Publishing
 
-`publish.yml` builds `site/index.json` when something is merged into `main`, and publishes it with GitHub Pages. Set it up once: **Settings → Pages → Source: GitHub Actions**. The address is then `https://OWNER.github.io/dasha-apps/index.json`, which must be the `DEFAULT_URL` in Dasha Framework's `dasha/catalogue.py`.
+`publish.yml` builds `site/index.json` when something is merged into `master`, and publishes it with GitHub Pages. Set it up once: **Settings → Pages → Source: GitHub Actions**. The address is then `https://OWNER.github.io/dasha-apps/index.json`, which must be the `DEFAULT_URL` in Dasha Framework's `dasha/catalogue.py`.
 
 Other people can run a catalogue of their own the same way (copy this repository), and add it with `dasha add-catalogue NAME URL`.
 
