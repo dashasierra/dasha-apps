@@ -1,0 +1,5 @@
+# What checks and builds the catalogue. dasha.catalogue, dasha.net and
+# dasha.archive are the code that the desktop uses, so an entry passes here
+# only if the desktop reads it. Use the first Dasha Framework release that has
+# them (0.0.2 does not), and let Dependabot move it on.
+dasha-framework==0.0.3
