@@ -1,5 +1,10 @@
 # What checks and builds the catalogue. dasha.catalogue, dasha.net and
 # dasha.archive are the code that the desktop uses, so an entry passes here
-# only if the desktop reads it. Use the first Dasha Framework release that has
-# them (0.0.2 does not), and let Dependabot move it on.
-dasha-framework==0.0.3
+# only if the desktop reads it.
+#
+# They are not in a release yet (0.0.2 does not have them), so until the first
+# release that does, this is the framework's master branch. Then replace this
+# line with that release, as "dasha-framework==VERSION", pinned from then on:
+# publishing the catalogue should not change because the framework's master did.
+# canary.yml runs everything against master daily, once that is done.
+dasha-framework @ git+https://github.com/dashasierra/dasha-framework@master
