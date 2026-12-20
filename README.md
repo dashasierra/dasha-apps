@@ -27,7 +27,7 @@ To **remove** one, delete its file. What was installed stays on the computers it
 
 ## What is checked, and what is not
 
-The format is checked by Dasha Framework's own code, so an entry that passes is one the desktop reads, and an unknown setting (usually a typing mistake) is refused. With `--online`, that the pin can be fetched, that a zip is safe to unpack, that a PyPI release exists and is not yanked, that a file's hash matches, and that a script is Python. **Whether the code is good is not checked by a program**: that is the review.
+The format is checked by Dasha Framework's own code, so an entry that passes is one the desktop reads, and an unknown setting (usually a typing mistake) is refused. With `--online`, that the pin can be fetched, that a zip is safe to unpack, that a PyPI release exists, is not yanked, and (like each pinned requirement) allows the entry's `min_python` by its own `requires_python` (an entry with no `min_python` is taken to need Python 3.12, which Dasha Framework needs), that a file's hash matches, and that a script is Python. **Whether the code is good is not checked by a program**: that is the review.
 
 `check.yml` runs the online check on every pull request and once a week, so an entry whose repository was deleted, or whose release was yanked, shows up as a failing check.
 
@@ -62,4 +62,5 @@ Other people can run a catalogue of their own the same way (copy this repository
 | `update_pins.py` | Finds newer releases, and edits the version and pin. |
 | `propose.py` | Opens a pull request for each (run by `update-pins.yml`). |
 | `tests/` | Tests of `build_index.py`, which fetch nothing: `python -m unittest discover -s tests -t .` |
-| `requirements-build.txt` | The version of Dasha Framework that does the checking. |
+| `requirements-build.txt` | The version of Dasha Framework that does the checking and publishing. It is the framework's `master` until the first release that has the catalogue code, then a pinned release. |
+| `.github/workflows/canary.yml` | Runs the tests and the build with the framework's latest `master` every day, so a change there that this catalogue cannot read is found before it is released. Not a required check. |

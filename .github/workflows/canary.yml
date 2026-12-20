@@ -1,0 +1,56 @@
+# Runs the tests and the build with the latest master of Dasha Framework, every
+# day, in place of the release that requirements-build.txt pins. check.yml and
+# publish.yml use that release, so what they do does not change until the pin
+# is moved on purpose. This finds, within a day, a change to Dasha Framework
+# that the catalogue cannot read, even though it is not yet released.
+#
+# Do not make it a required check: when it fails, the catalogue and the
+# framework need bringing together, which is not a fault in any entry. The
+# framework's own Catalogue check runs these tests on each of its pull requests,
+# so a failure here should be rare.
+name: Framework master
+
+on:
+  schedule:
+    - cron: "43 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  canary:
+    name: against Dasha Framework master
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+      - name: Dasha Framework's master
+        id: framework
+        # The commit is looked up once, and installed by its hash, so that the
+        # summary says exactly what was tested.
+        run: |
+          commit=$(git ls-remote https://github.com/dashasierra/dasha-framework refs/heads/master | cut -f1)
+          case "$commit" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;;
+            *) echo "Cannot find master of dashasierra/dasha-framework"; exit 1 ;;
+          esac
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Tested with dashasierra/dasha-framework@$commit" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install
+        env:
+          COMMIT: ${{ steps.framework.outputs.commit }}
+        run: python -m pip install "dasha-framework @ git+https://github.com/dashasierra/dasha-framework@${COMMIT}"
+      - name: Tests of the build
+        run: python -m unittest discover -s tests -t . -v
+      - name: Entries, and what they point at
+        run: python build_index.py --online --out "$RUNNER_TEMP/site"
