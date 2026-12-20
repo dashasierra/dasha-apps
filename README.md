@@ -4,6 +4,10 @@ The catalogue of applications for [Dasha Desktop](https://github.com/dashasierra
 
 There is no server. An application is one file in `apps/`, an index is built from them when a change is merged, and GitHub Pages serves it.
 
+## What is in it
+
+- **Notepad** and **Terminal**, the example applications of Dasha Framework's `apps/` folder, so that a computer with only the package from PyPI can have them (`dasha get-app notepad`). Their entries point at the commit of the 0.0.2 release, and so they need `min_dasha = "0.0.2"`. Installing one unpacks that release's whole `apps/` folder (16 files, including the other examples and their tests), because an entry can name a folder but not a single file in it; only the script that the entry names is run.
+
 ## Adding an application
 
 1. Copy `examples/notepad.toml` to `apps/ID.toml`, where `ID` is the application's id (lower-case letters, digits and hyphens), and change it. The format is in [the catalogue's documentation](https://dasha-framework.readthedocs.io/en/latest/catalogue.html).
