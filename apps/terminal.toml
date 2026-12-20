@@ -1,0 +1,31 @@
+id = "terminal"
+name = "Terminal"
+summary = "Your shell, or another command-line program, in a window"
+version = "0.0.2"
+author = "Dasha Sierra"
+license = "Apache-2.0"
+homepage = "https://github.com/dashasierra/dasha-framework"
+tags = ["terminal", "shell", "console"]
+min_dasha = "0.0.2"
+description = """
+Runs your shell, or another command-line program, in a window of the desktop,
+with scrollback, a Send key menu for keys that the desktop would otherwise keep,
+and a choice of whether the mouse goes to the program. On Windows it can also
+open PowerShell. Each window is a pseudo-terminal, so full-screen programs and
+colours work.
+
+It is the example application from Dasha Framework's `apps/` folder, so it
+needs nothing but Dasha Framework. Like any terminal, what it runs can do what
+you can do.
+"""
+
+[source]
+kind = "github"
+repo = "dashasierra/dasha-framework"
+# The commit of the 0.0.2 release (a merge commit on master).
+commit = "b69c85fb2c2677fa910faf2156d586e678dc9471"
+subdir = "apps"
+
+[run]
+script = "terminal.py"
+class = "Terminal"
