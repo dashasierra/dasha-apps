@@ -2,8 +2,9 @@
 
 Run ``python build_index.py`` to check and build, and add ``--online`` to also
 fetch what each entry points at (the pinned commit, the file's hash, the PyPI
-release), so that an entry that cannot be installed is found here and not by
-the people who try it. The checking of an entry is Dasha Framework's own
+release, and that the release's ``requires_python`` allows the entry's
+``min_python``), so that an entry that cannot be installed is found here and not
+by the people who try it. The checking of an entry is Dasha Framework's own
 (``dasha.catalogue.parse_entry``), so what passes here is what the desktop reads.
 """
 
@@ -24,6 +25,11 @@ from dasha import archive, catalogue, net
 MAX_FILE = 64 * 1024
 """The largest an entry's file may be, in bytes."""
 
+FLOOR = "3.12"
+"""The oldest Python that Dasha Framework runs on, so what an entry that gives no
+``min_python`` is taken to need."""
+
+_CLAUSE = re.compile(r"(~=|===|==|!=|<=|>=|<|>)\s*([0-9]+(?:\.[0-9]+)*)(\.\*)?")
 _REQUIREMENT = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==(.+)")
 _IGNORED = frozenset({".gitkeep"})
 
@@ -60,11 +66,115 @@ def read_entries(folder: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
 # Looking at what an entry points at
 
 
-def _pypi(package: str, version: str) -> str | None:
+def _release(text: str) -> tuple[int, ...] | None:
+    """The numbers of a version such as ``3.12``, or ``None`` if it is not one.
+
+    :param text: The version.
+    """
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", text):
+        return None
+    return tuple(int(part) for part in text.split("."))
+
+
+def _padded(
+    one: tuple[int, ...], other: tuple[int, ...]
+) -> tuple[tuple[int, ...], ...]:
+    """Two versions made as long as each other, with zeros.
+
+    :param one: A version.
+    :param other: Another.
+    """
+    size = max(len(one), len(other))
+    return one + (0,) * (size - len(one)), other + (0,) * (size - len(other))
+
+
+def _clause(python: tuple[int, ...], operator: str, wanted: str, star: bool) -> bool:
+    """Whether a Python meets one part of a ``requires_python``.
+
+    :param python: The Python's version.
+    :param operator: ``>=``, ``==`` and the rest.
+    :param wanted: The version it is compared with.
+    :param star: Whether that ended in ``.*``.
+    :raises ValueError: If it cannot be understood.
+    """
+    number = _release(wanted)
+    if number is None or (star and operator not in ("==", "!=")):
+        raise ValueError(wanted)
+    have, need = _padded(python, number)
+    if star:
+        same = have[: len(number)] == number
+        return same if operator == "==" else not same
+    if operator == "~=":
+        if len(number) < 2:
+            raise ValueError(wanted)
+        return have >= need and have[: len(number) - 1] == number[:-1]
+    if operator == "===":
+        raise ValueError(wanted)
+    return {
+        ">=": have >= need,
+        ">": have > need,
+        "<=": have <= need,
+        "<": have < need,
+        "==": have == need,
+        "!=": have != need,
+    }[operator]
+
+
+def python_meets(python: str, requires: str) -> bool:
+    """Whether a Python meets a package's ``requires_python``.
+
+    :param python: The Python's version, such as ``3.12``.
+    :param requires: The specifier, such as ``>=3.9,<4``.
+    :raises ValueError: If either cannot be understood.
+    """
+    number = _release(python)
+    if number is None:
+        raise ValueError(python)
+    for part in requires.split(","):
+        found = _CLAUSE.fullmatch(part.strip())
+        if found is None:
+            raise ValueError(part)
+        if not _clause(number, found[1], found[2], found[3] is not None):
+            return False
+    return True
+
+
+def _python_problem(
+    package: str, version: str, data: object, python: str
+) -> str | None:
+    """Why a release does not support the Python an entry works with, or ``None``.
+
+    :param package: The project.
+    :param version: The release.
+    :param data: What PyPI said of it.
+    :param python: The oldest Python the entry says it works with.
+    """
+    info = data.get("info") if isinstance(data, Mapping) else None
+    requires = info.get("requires_python") if isinstance(info, Mapping) else None
+    if not requires:
+        return None
+    try:
+        if python_meets(python, str(requires)):
+            return None
+    except ValueError:
+        return (
+            f"{package} {version} says it needs Python {requires}, "
+            "which cannot be checked here"
+        )
+    source = "its min_python" if python != FLOOR else "min_python, or Dasha Framework's"
+    return (
+        f"{package} {version} needs Python {requires}, but this entry works with "
+        f"Python {python} ({source}): raise min_python, or pin a release that "
+        "supports it"
+    )
+
+
+def _pypi(package: str, version: str, python: str) -> str | None:
     """Why a PyPI release cannot be installed, or ``None``.
 
     :param package: The project.
     :param version: The release.
+    :param python: The oldest Python the entry says it works with.
     """
     url = f"https://pypi.org/pypi/{package}/{version}/json"
     try:
@@ -76,7 +186,7 @@ def _pypi(package: str, version: str) -> str | None:
     files = data.get("urls", []) if isinstance(data, Mapping) else []
     if not files or all(item.get("yanked") for item in files):
         return f"{package} {version} has no files that can be installed (yanked?)"
-    return None
+    return _python_problem(package, version, data, python)
 
 
 def _script_problem(path: Path) -> str | None:
@@ -142,17 +252,19 @@ def check_online(entry: catalogue.CatalogueEntry) -> list[str]:
     :returns: What is wrong, if anything.
     """
     problems: list[str | None] = []
+    python = entry.compatibility.min_python or FLOOR
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         if entry.source.kind == "pypi":
-            problems.append(_pypi(entry.source.package, entry.version))
+            problems.append(_pypi(entry.source.package, entry.version, python))
         elif entry.source.kind == "github":
             problems.append(_github(entry, work))
         else:
             problems.append(_file(entry, work))
         for requirement in entry.requirements:
             if (found := _REQUIREMENT.fullmatch(requirement)) is not None:
-                problems.append(_pypi(*found.groups()))
+                name, pinned = found.groups()
+                problems.append(_pypi(name, pinned, python))
     return [problem for problem in problems if problem]
 
 
