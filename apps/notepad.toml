@@ -1,0 +1,29 @@
+id = "notepad"
+name = "Notepad"
+summary = "A plain text editor, a window for each file"
+version = "0.0.2"
+author = "Dasha Sierra"
+license = "Apache-2.0"
+homepage = "https://github.com/dashasierra/dasha-framework"
+tags = ["editor", "text"]
+min_dasha = "0.0.2"
+description = """
+A small text editor with a window for each file. It has the usual File, Edit and
+Search menus, an Insert menu, and a Format menu that turns word wrap and line
+numbers on and off. The foot of each window shows the cursor position, and a
+marker while there are unsaved changes. It reads and writes UTF-8 files.
+
+It is the example application from Dasha Framework's `apps/` folder, so it
+needs nothing but Dasha Framework.
+"""
+
+[source]
+kind = "github"
+repo = "dashasierra/dasha-framework"
+# The commit of the 0.0.2 release (a merge commit on master).
+commit = "b69c85fb2c2677fa910faf2156d586e678dc9471"
+subdir = "apps"
+
+[run]
+script = "notepad.py"
+class = "Notepad"
