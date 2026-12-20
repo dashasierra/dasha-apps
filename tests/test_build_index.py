@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import tomllib
+import unittest
 import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -29,6 +30,15 @@ package = "hello-dasha"
 module = "hello_dasha"
 class = "Hello"
 """
+
+
+def with_min_python(version: str) -> str:
+    """The first entry, saying which Python it needs.
+
+    :param version: The Python.
+    """
+    return ENTRY.replace("tags =", f'min_python = "{version}"\ntags =', 1)
+
 
 HASH = "ab" * 20
 FILE_ENTRY = f"""\
@@ -270,6 +280,61 @@ class Online(Output):
         self.pypi[url] = {"urls": []}
         self.assertIn("no files", self.problems(ENTRY)[0])
 
+    def test_a_python_the_release_does_not_support(self) -> None:
+        """What the entry says it works with must be allowed by the release."""
+        url = "https://pypi.org/pypi/hello-dasha/1.0.0/json"
+        self.pypi[url] = {"urls": [{}], "info": {"requires_python": ">=3.13"}}
+        found = self.problems(ENTRY)
+        self.assertEqual(len(found), 1)
+        self.assertIn(
+            "needs Python >=3.13, but this entry works with Python 3.12", found[0]
+        )
+        self.assertIn("Dasha Framework", found[0])
+        found = self.problems(with_min_python("3.12.2"))
+        self.assertIn("Python 3.12.2 (its min_python)", found[0])
+        found = self.problems(with_min_python("3.13"))
+        self.assertEqual(found, [])
+
+    def test_what_a_release_says_it_needs(self) -> None:
+        """Ranges, wildcards and nothing at all."""
+        url = "https://pypi.org/pypi/hello-dasha/1.0.0/json"
+        for requires, fine in (
+            (None, True),
+            ("", True),
+            (">=3.9", True),
+            (">=3.8,<4", True),
+            ("~=3.10", True),
+            (">=3.12.1", False),
+            ("<3.12", False),
+            ("!=3.12.*", False),
+        ):
+            with self.subTest(requires=requires):
+                self.pypi[url] = {"urls": [{}], "info": {"requires_python": requires}}
+                self.assertEqual(self.problems(ENTRY) == [], fine)
+
+    def test_a_requirement_is_held_to_it_too(self) -> None:
+        """A pinned dependency that needs a newer Python is found as well."""
+        self.files[f"https://github.com/someone/gh/archive/{HASH}.zip"] = served(
+            {"app/main.py": b"print(1)\n"}
+        )
+        self.pypi["https://pypi.org/pypi/rich/13.0.0/json"] = {
+            "urls": [{}],
+            "info": {"requires_python": ">=3.14"},
+        }
+        found = self.problems(GITHUB_ENTRY)
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith("rich 13.0.0 needs Python >=3.14"))
+
+    def test_a_specifier_that_cannot_be_understood(self) -> None:
+        """Said, rather than passed or crashed on."""
+        url = "https://pypi.org/pypi/hello-dasha/1.0.0/json"
+        for requires in ("three", ">=3.x", "===3.12", "~=3", ">=3.12.*"):
+            with self.subTest(requires=requires):
+                self.pypi[url] = {"urls": [{}], "info": {"requires_python": requires}}
+                found = self.problems(ENTRY)
+                self.assertEqual(len(found), 1)
+                self.assertIn("cannot be checked here", found[0])
+
     def test_requirements_are_looked_at_too(self) -> None:
         """Each must exist."""
         self.files[f"https://github.com/someone/gh/archive/{HASH}.zip"] = served(
@@ -329,3 +394,46 @@ class Online(Output):
         self.assertFalse(self.out.exists())
         self.pypi["https://pypi.org/pypi/hello-dasha/1.0.0/json"] = {"urls": [{}]}
         self.assertEqual(self.run_main("--online")[0], 0)
+
+
+class Specifiers(unittest.TestCase):
+    """``python_meets``."""
+
+    def test_meets(self) -> None:
+        """Operators, padding and wildcards."""
+        for python, requires, expected in (
+            ("3.12", ">=3.9", True),
+            ("3.12", ">=3.13", False),
+            ("3.12", ">3.12", False),
+            ("3.12", "<=3.12.0", True),
+            ("3.12", "==3.12", True),
+            ("3.12", "==3.12.0", True),
+            ("3.12", "==3.*", True),
+            ("3.12", "==3.12.*", True),
+            ("3.12", "==3.11.*", False),
+            ("3.12", "!=3.12.*", False),
+            ("3.12", "~=3.10", True),
+            ("3.12", "~=3.13", False),
+            ("3.12", "~=3.12.1", False),
+            ("3.12.1", "~=3.12.1", True),
+            ("3.12", ">= 3.9 , < 4", True),
+            ("3.12", ">=3.9,<3.12", False),
+            ("3.9", ">=3.10", False),
+        ):
+            with self.subTest(python=python, requires=requires):
+                self.assertEqual(build_index.python_meets(python, requires), expected)
+
+    def test_what_is_not_understood(self) -> None:
+        """Raises ValueError."""
+        for python, requires in (
+            ("3.12", "three"),
+            ("3.12", ""),
+            ("3.12", ">=3.12,"),
+            ("3.12", "===3.12"),
+            ("3.12", "~=3"),
+            ("3.12", ">=3.12.*"),
+            ("3.12rc1", ">=3.9"),
+        ):
+            with self.subTest(python=python, requires=requires):
+                with self.assertRaises(ValueError):
+                    build_index.python_meets(python, requires)
