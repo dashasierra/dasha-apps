@@ -1,0 +1,24 @@
+id = "desktop"
+name = "Dasha Desktop"
+summary = "A desktop of overlapping windows for your applications"
+version = "1.0.0"
+author = "Dasha Sierra"
+license = "Apache-2.0"
+homepage = "https://github.com/dashasierra/dasha-framework"
+tags = ["desktop"]
+min_dasha = "1.0.0"
+description = """
+The desktop for Dasha Framework: Enables configuration of the Dasha Framework,
+as well as running multiple Dasha Framework applications on a single desktop.
+"""
+
+[source]
+kind = "github"
+repo = "dashasierra/dasha-framework"
+# Replace with the full commit of the 1.0.0 release (the merge commit on master).
+commit = "ae99ae7c43e43cc0d7db7178ed6b95d4e666cc28"
+subdir = "apps/desktop"
+
+[run]
+script = "desktop.py"
+class = "DashaDesktop"
