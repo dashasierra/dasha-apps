@@ -6,7 +6,7 @@ author = "Dasha Sierra"
 license = "Apache-2.0"
 homepage = "https://github.com/dashasierra/dasha-framework"
 tags = ["desktop"]
-min_dasha = "0.0.2"
+min_dasha = "1.0.0"
 description = """
 The desktop for Dasha Framework: Enables configuration of the Dasha Framework,
 as well as running multiple Dasha Framework applications on a single desktop.
