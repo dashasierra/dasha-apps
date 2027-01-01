@@ -16,7 +16,7 @@ as well as running multiple Dasha Framework applications on a single desktop.
 kind = "github"
 repo = "dashasierra/dasha-framework"
 # Replace with the full commit of the 1.0.0 release (the merge commit on master).
-commit = "ae99ae7c43e43cc0d7db7178ed6b95d4e666cc28"
+commit = "8804216dd0ffed682e654a804e98f94c078da435"
 subdir = "apps/desktop"
 
 [run]
